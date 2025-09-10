@@ -1,0 +1,287 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+export default function BooksPage() {
+    const [books, setBooks] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const [newTitle, setNewTitle] = useState("");
+    const [newDescription, setNewDescription] = useState("");
+    const [newPageCount, setNewPageCount] = useState("");
+
+    const [editingId, setEditingId] = useState(null);
+    const [editingTitle, setEditingTitle] = useState("");
+    const [editingDescription, setEditingDescription] = useState("");
+    const [editingPageCount, setEditingPageCount] = useState("");
+
+    async function fetchBooks() {
+        setLoading(true);
+        setError("");
+        try {
+            const res = await fetch("/api/books", { cache: "no-store" });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(text || `목록 조회 실패 (${res.status})`);
+            }
+            const data = await res.json();
+            setBooks(Array.isArray(data) ? data : []);
+        } catch (e) {
+            setError(e?.message || "에러가 발생했습니다");
+            setBooks([]);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => {
+        fetchBooks();
+    }, []);
+
+    async function handleCreate(e) {
+        e.preventDefault();
+        if (!newTitle.trim()) return;
+        setError("");
+        try {
+            const nextId =
+                (books?.reduce((m, b) => Math.max(m, b?.id || 0), 0) || 0) + 1;
+            const body = {
+                id: nextId,
+                title: newTitle.trim(),
+                description: newDescription.trim(),
+                pageCount: parseInt(newPageCount) || 0,
+                excerpt: newDescription.trim().substring(0, 100),
+                publishDate: new Date().toISOString(),
+            };
+            const res = await fetch("/api/books", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(text || `생성 실패 (${res.status})`);
+            }
+            setNewTitle("");
+            setNewDescription("");
+            setNewPageCount("");
+            fetchBooks();
+        } catch (e) {
+            setError(e?.message || "에러가 발생했습니다");
+        }
+    }
+
+    function startEdit(book) {
+        setEditingId(book.id);
+        setEditingTitle(book.title || "");
+        setEditingDescription(book.description || "");
+        setEditingPageCount(String(book.pageCount || 0));
+    }
+
+    function cancelEdit() {
+        setEditingId(null);
+        setEditingTitle("");
+        setEditingDescription("");
+        setEditingPageCount("");
+    }
+
+    async function saveEdit(id) {
+        setError("");
+        try {
+            const original = books.find((b) => b.id === id) || {};
+            const body = {
+                id,
+                title: editingTitle.trim(),
+                description: editingDescription.trim(),
+                pageCount: parseInt(editingPageCount) || 0,
+                excerpt: editingDescription.trim().substring(0, 100),
+                publishDate: original.publishDate || new Date().toISOString(),
+            };
+            const res = await fetch(`/api/books/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(text || `수정 실패 (${res.status})`);
+            }
+            cancelEdit();
+            fetchBooks();
+        } catch (e) {
+            setError(e?.message || "에러가 발생했습니다");
+        }
+    }
+
+    async function handleDelete(id) {
+        setError("");
+        try {
+            const res = await fetch(`/api/books/${id}`, { method: "DELETE" });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(text || `삭제 실패 (${res.status})`);
+            }
+            fetchBooks();
+        } catch (e) {
+            setError(e?.message || "에러가 발생했습니다");
+        }
+    }
+
+    return (
+        <main style={{ maxWidth: 720, margin: "0 auto", padding: 24 }}>
+            <div
+                style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                    marginBottom: 24,
+                }}
+            >
+                <a
+                    href="/"
+                    style={{ color: "#0070f3", textDecoration: "none" }}
+                >
+                    ← 홈으로
+                </a>
+                <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>
+                    Books
+                </h1>
+            </div>
+
+            <form onSubmit={handleCreate} style={{ marginBottom: 16 }}>
+                <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+                    <input
+                        type="text"
+                        value={newTitle}
+                        onChange={(e) => setNewTitle(e.target.value)}
+                        placeholder="책 제목"
+                        style={{ padding: 8 }}
+                    />
+                    <textarea
+                        value={newDescription}
+                        onChange={(e) => setNewDescription(e.target.value)}
+                        placeholder="책 설명"
+                        rows="3"
+                        style={{ padding: 8 }}
+                    />
+                    <input
+                        type="number"
+                        value={newPageCount}
+                        onChange={(e) => setNewPageCount(e.target.value)}
+                        placeholder="페이지 수"
+                        style={{ padding: 8 }}
+                    />
+                </div>
+                <button type="submit" style={{ padding: "8px 12px" }}>
+                    추가
+                </button>
+            </form>
+
+            {loading && <p>불러오는 중...</p>}
+            {error && <p style={{ color: "crimson" }}>{error}</p>}
+
+            <ul
+                style={{
+                    listStyle: "none",
+                    padding: 0,
+                    display: "grid",
+                    gap: 8,
+                }}
+            >
+                {books.map((book) => (
+                    <li
+                        key={book.id}
+                        style={{
+                            border: "1px solid #ddd",
+                            padding: 12,
+                            borderRadius: 8,
+                        }}
+                    >
+                        {editingId === book.id ? (
+                            <div style={{ display: "grid", gap: 8 }}>
+                                <input
+                                    type="text"
+                                    value={editingTitle}
+                                    onChange={(e) =>
+                                        setEditingTitle(e.target.value)
+                                    }
+                                    placeholder="제목"
+                                    style={{ padding: 8 }}
+                                />
+                                <textarea
+                                    value={editingDescription}
+                                    onChange={(e) =>
+                                        setEditingDescription(e.target.value)
+                                    }
+                                    placeholder="설명"
+                                    rows="3"
+                                    style={{ padding: 8 }}
+                                />
+                                <input
+                                    type="number"
+                                    value={editingPageCount}
+                                    onChange={(e) =>
+                                        setEditingPageCount(e.target.value)
+                                    }
+                                    placeholder="페이지 수"
+                                    style={{ padding: 8 }}
+                                />
+                                <div style={{ display: "flex", gap: 8 }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => saveEdit(book.id)}
+                                        style={{ padding: "6px 10px" }}
+                                    >
+                                        저장
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={cancelEdit}
+                                        style={{ padding: "6px 10px" }}
+                                    >
+                                        취소
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{ display: "grid", gap: 4 }}>
+                                <div style={{ fontWeight: 600 }}>
+                                    {book.title}
+                                </div>
+                                <div style={{ fontSize: 14, color: "#666" }}>
+                                    {book.description}
+                                </div>
+                                <div style={{ fontSize: 12, color: "#666" }}>
+                                    id: {book.id} | 페이지: {book.pageCount}
+                                </div>
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        gap: 8,
+                                        marginTop: 8,
+                                    }}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => startEdit(book)}
+                                        style={{ padding: "6px 10px" }}
+                                    >
+                                        수정
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDelete(book.id)}
+                                        style={{ padding: "6px 10px" }}
+                                    >
+                                        삭제
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </main>
+    );
+}

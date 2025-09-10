@@ -1,4 +1,97 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+
+/**
+ * @openapi
+ * /api/activities:
+ *   get:
+ *     summary: 모든 활동 목록 조회
+ *     description: Fake REST API에서 모든 활동(Activities) 목록을 가져옵니다.
+ *     tags:
+ *       - Activities
+ *     responses:
+ *       '200':
+ *         description: 성공적으로 활동 목록을 반환
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: integer
+ *                     example: 1
+ *                   title:
+ *                     type: string
+ *                     example: "Activity 1"
+ *                   dueDate:
+ *                     type: string
+ *                     format: date-time
+ *                     example: "2023-12-25T10:30:00.000Z"
+ *                   completed:
+ *                     type: boolean
+ *                     example: false
+ *       '502':
+ *         description: 업스트림 서버 연결 실패
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Upstream fetch failed"
+ *   post:
+ *     summary: 새 활동 생성
+ *     description: 새로운 활동을 생성합니다.
+ *     tags:
+ *       - Activities
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - title
+ *             properties:
+ *               id:
+ *                 type: integer
+ *                 example: 1
+ *               title:
+ *                 type: string
+ *                 example: "새 활동"
+ *               dueDate:
+ *                 type: string
+ *                 format: date-time
+ *                 example: "2023-12-25T10:30:00.000Z"
+ *               completed:
+ *                 type: boolean
+ *                 example: false
+ *     responses:
+ *       '200':
+ *         description: 성공적으로 활동이 생성됨
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 title:
+ *                   type: string
+ *                   example: "새 활동"
+ *                 dueDate:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2023-12-25T10:30:00.000Z"
+ *                 completed:
+ *                   type: boolean
+ *                   example: false
+ *       '502':
+ *         description: 업스트림 서버 연결 실패
+ */
 
 // -------------------------------------------------------------
 // 쉬운 용어 정리
@@ -14,7 +107,9 @@ import { NextResponse } from 'next/server';
 // 외부의 Fake REST API(업스트림)로 그대로 전달하고, 그 결과(상태 코드/JSON)를
 // 가능한 그대로 사용자에게 돌려줍니다.
 // 업스트림 주소는 환경변수(UPSTREAM)로 바꿀 수 있고, 설정이 없으면 기본값을 씁니다.
-const BASE_URL = process.env.UPSTREAM || 'https://fakerestapi.azurewebsites.net/api/v1/Activities';
+const BASE_URL =
+    process.env.UPSTREAM ||
+    "https://fakerestapi.azurewebsites.net/api/v1/Activities";
 
 /**
  * GET /api/activities
@@ -23,12 +118,15 @@ const BASE_URL = process.env.UPSTREAM || 'https://fakerestapi.azurewebsites.net/
  */
 export async function GET() {
     try {
-        const res = await fetch(BASE_URL, { cache: 'no-store' });
+        const res = await fetch(BASE_URL, { cache: "no-store" });
         const data = await res.json();
         return NextResponse.json(data, { status: res.status });
     } catch (err) {
         // 업스트림에 연결하지 못한 경우 등: 우리 프록시 단계에서의 문제 → 502
-        return NextResponse.json({ error: 'Upstream fetch failed' }, { status: 502 });
+        return NextResponse.json(
+            { error: "Upstream fetch failed" },
+            { status: 502 }
+        );
     }
 }
 
@@ -42,13 +140,16 @@ export async function POST(request) {
     try {
         const body = await request.json();
         const upstream = await fetch(BASE_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         });
         const data = await upstream.json().catch(() => ({}));
         return NextResponse.json(data, { status: upstream.status });
     } catch (err) {
-        return NextResponse.json({ error: 'Upstream post failed' }, { status: 502 });
+        return NextResponse.json(
+            { error: "Upstream post failed" },
+            { status: 502 }
+        );
     }
 }

@@ -8,8 +8,10 @@
     "start": "next start"
   },
   "dependencies": {
+    "next": "15.5.2",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "next": "15.5.2"
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-react": "^5.29.0"
   }
 }
